@@ -25,7 +25,8 @@ type TraceItem = {
 type TaskEvent = { event_type?: string; status?: string; workflow_stage?: string | null; progress?: number; message?: string; timestamp?: string };
 type VerificationSummary = { total?: number; verified?: number; failed?: number; unsupported?: number; conflicts?: number };
 type ModificationCounts = { format_changes?: number; language_changes?: number; total?: number };
-type ReportSummary = { change_counts?: ModificationCounts };
+type RequirementRule = { target: string; property: string; value: string; quote: string };
+type ReportSummary = { change_counts?: ModificationCounts; requirements?: { accepted: RequirementRule[] }; manual_review_items?: string[] };
 type ScoreBreakdown = { final_score?: number | null; local_score?: number | null; ai_score?: number | null; ai_used?: boolean; ai_added_value?: string[] };
 type Task = {
   id: string;
@@ -425,6 +426,29 @@ export default function TaskDetailPage() {
           </div>
         </div>
       </Card>
+
+      {reportSummary?.requirements ? (
+        <Card className={styles.artifactsCard} aria-labelledby="requirements-title">
+          <div className={styles.sectionHeading}>
+            <div>
+              <p className={styles.cardEyebrow}>REQUIREMENTS</p>
+              <h2 id="requirements-title">学校格式要求</h2>
+            </div>
+            <span className={styles.stageSummary}>已采用 {reportSummary.requirements.accepted.length} 条</span>
+          </div>
+          <ul>
+            {reportSummary.requirements.accepted.map((rule) => (
+              <li key={`${rule.target}-${rule.property}`}>{rule.value}（原文：{rule.quote}）</li>
+            ))}
+          </ul>
+          {reportSummary.manual_review_items?.length ? (
+            <>
+              <strong>需要人工核对</strong>
+              <ul>{reportSummary.manual_review_items.map((item) => <li key={item}>{item}</li>)}</ul>
+            </>
+          ) : null}
+        </Card>
+      ) : null}
 
       {/* Layer 3: Preview & Artifacts */}
       <Card className={styles.artifactsCard} aria-labelledby="artifacts-title">

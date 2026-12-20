@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 
 from services.document_classifier import classify_document
 from services.agent_pipeline import run_agent_pipeline
+from services.requirement_rules import MAX_REQUIREMENT_CHARS
 from services.preview_service import build_docx_preview
 from services.storage import LocalStorage
 from services.content_review import apply_content_suggestion
@@ -853,6 +854,7 @@ async def create_task(
     template_version: str | None = Form(None),
     allow_non_paper: bool = Form(False),
     mode: str = Form("ai"),
+    requirements: str = Form(""),
     context: TenantContext = Depends(get_current_tenant),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
@@ -861,6 +863,11 @@ async def create_task(
     enforce_rate_limit(request, bucket=f"task-create:{context.current_user.id}", limit=20)
     if mode not in {"local", "ai"}:
         raise HTTPException(status_code=422, detail="mode 必须是 local 或 ai。")
+    requirements = requirements.strip()
+    if requirements and mode != "ai":
+        raise HTTPException(status_code=422, detail="文字版格式要求需要使用 AI 增强模式。")
+    if len(requirements) > MAX_REQUIREMENT_CHARS:
+        raise HTTPException(status_code=422, detail=f"格式要求不能超过 {MAX_REQUIREMENT_CHARS} 字。")
     try:
         check_task_concurrency(db, context.tenant_id, context.current_user.id)
     except TaskConcurrencyExceededError as exc:
@@ -882,7 +889,7 @@ async def create_task(
         template_upload = save_docx(template, UPLOAD_DIR, request_id) if template and template.filename else None
         selected_template = resolve_template_or_422(db, template_upload, template_id, template_version, context.tenant_id)
         project = get_or_create_default_project(db, context.current_user)
-        task = Task(project_id=project.id, tenant_id=context.tenant_id, user_id=context.current_user.id, status="pending", progress=0, paper_name=paper_upload.original_filename, uploaded_file=str(paper_upload.path), agent_trace=[template_trace_item(selected_template)], input_metadata={"mode": mode, "allow_non_paper": allow_non_paper, "template": selected_template.provenance(), "template_upload_path": str(template_upload.path) if template_upload else None, "original_paper_name": paper_upload.original_filename})
+        task = Task(project_id=project.id, tenant_id=context.tenant_id, user_id=context.current_user.id, status="pending", progress=0, paper_name=paper_upload.original_filename, uploaded_file=str(paper_upload.path), agent_trace=[template_trace_item(selected_template)], input_metadata={"mode": mode, "requirements": requirements, "allow_non_paper": allow_non_paper, "template": selected_template.provenance(), "template_upload_path": str(template_upload.path) if template_upload else None, "original_paper_name": paper_upload.original_filename})
         db.add(task)
         db.commit()
         db.refresh(task)
@@ -1280,6 +1287,7 @@ def execute_persisted_task(
             progress_callback=on_progress,
             tenant_id=task.tenant_id,
             user_id=task.user_id,
+            requirements=(task.input_metadata or {}).get("requirements") or None,
         )
     except Exception as exc:
         log_event(LOGGER, logging.ERROR, "task_failed", error_code="TASK_ERROR")

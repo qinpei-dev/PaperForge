@@ -120,6 +120,7 @@ export default function NewTaskPage() {
   const [uploadingTemplate, setUploadingTemplate] = useState(false);
   const [templateUploadError, setTemplateUploadError] = useState("");
   const [agentMode, setAgentMode] = useState<"local" | "ai">("ai");
+  const [requirements, setRequirements] = useState("");
   const [classification, setClassification] = useState<Classification | null>(null);
   const [confirmedNonPaper, setConfirmedNonPaper] = useState(false);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
@@ -311,6 +312,7 @@ export default function NewTaskPage() {
     const formData = new FormData();
     formData.append("paper", paperFile);
     formData.append("mode", agentMode);
+    if (agentMode === "ai" && requirements.trim()) formData.append("requirements", requirements.trim());
     formData.append("allow_non_paper", String(Boolean(confirmedNonPaper || !classification)));
     if (templateFile) {
       formData.append("template", templateFile);
@@ -543,6 +545,19 @@ export default function NewTaskPage() {
               <Badge>推荐首选</Badge>
             </button>
           </div>
+          {agentMode === "ai" ? (
+            <label className={styles.requirements}>
+              <strong>学校格式要求（可选）</strong>
+              <span>粘贴文字版要求，AI 会提取成规则，优先于模板执行；不支持的项目会列入人工核对。</span>
+              <textarea
+                value={requirements}
+                maxLength={4000}
+                rows={5}
+                placeholder="例如：正文宋体小四号，1.5倍行距，首行缩进2字符；一级标题黑体三号居中；左边距3厘米。"
+                onChange={(event) => setRequirements(event.target.value)}
+              />
+            </label>
+          ) : null}
           <div className={styles.fallbackNote}>
             <strong>AI 服务不可用时怎么办？</strong>
             <span>AI 模式内置自动 fallback 机制：若服务不可用将平滑降级至本地规则流程，绝不中断任务，也不影响整体排版输出。</span>

@@ -5,7 +5,7 @@ from hashlib import sha256
 from typing import Any
 
 from .document_model import DocumentModel
-from .rule_engine import Rule
+from .rule_engine import Rule, RuleSource
 
 
 @dataclass
@@ -146,27 +146,29 @@ def build_execution_plan(document: DocumentModel, rules: list[Rule], analysis: d
     for rule in rules:
         if rule.target != "page" or not rule.auto_fixable:
             continue
+        user_required = rule.source is RuleSource.USER_GUIDELINE
         item = breakdown.get("page_margin")
-        if item is None or int(item.get("score", 0)) >= 90:
+        if not user_required and (item is None or int(item.get("score", 0)) >= 90):
             continue
         steps.append(PlanStep(
             id=f"step-{len(steps) + 1}-{rule.id}", action="apply_page_margin", target="page", rule_id=rule.id,
             evidence=rule.evidence, risk_level="low", auto_fixable=True, dependencies=["document_analysis"], status="planned",
-            reason=f"Analyzer 的 page_margin 评分为 {item.get('score')}，低于 90；仅修改文档节页边距。", related_rule_ids=[rule.id],
+            reason=f"用户格式要求：{rule.evidence}" if user_required else f"Analyzer 的 page_margin 评分为 {item.get('score')}，低于 90；仅修改文档节页边距。", related_rule_ids=[rule.id],
             target_locator={"kind": "section_indices", "indices": list(range(document.section_count)), "semantic_role": "page"}, expected=rule.expected, field=rule.property,
         ))
     for rule in rules:
         if not (rule.target == "body" and rule.auto_fixable):
             continue
         analysis_key = "body_font" if rule.property in {"font_name", "font_size"} else "spacing_indent"
+        user_required = rule.source is RuleSource.USER_GUIDELINE
         item = breakdown.get(analysis_key)
-        if item is None or int(item.get("score", 0)) >= 90:
+        if not user_required and (item is None or int(item.get("score", 0)) >= 90):
             continue
         action = "apply_body_font" if rule.property in {"font_name", "font_size"} else "apply_body_paragraph_format"
         steps.append(PlanStep(
             id=f"step-{len(steps) + 1}-{rule.id}", action=action, target="body", rule_id=rule.id,
             evidence=rule.evidence, risk_level="low", auto_fixable=True, dependencies=["document_analysis"],
-            status="planned", reason=f"Analyzer 的 {analysis_key} 评分为 {item.get('score')}，低于 90；仅修改可靠定位的正文段落。",
+            status="planned", reason=f"用户格式要求：{rule.evidence}" if user_required else f"Analyzer 的 {analysis_key} 评分为 {item.get('score')}，低于 90；仅修改可靠定位的正文段落。",
             related_rule_ids=[rule.id], target_locator={"kind": "paragraph_indices", "indices": document.body_paragraph_indices, "semantic_role": "body", "target_type": "body_paragraph"}, expected=rule.expected, field=rule.property,
         ))
     # The established formatter has a safe baseline body-normalization pass.
