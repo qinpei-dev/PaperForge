@@ -49,6 +49,21 @@ type Task = {
   verification_summary?: VerificationSummary | null;
 };
 
+const RULE_TARGET_LABELS: Record<string, string> = {
+  page: "页面", body: "正文", heading1: "一级标题", heading2: "二级标题", heading3: "三级标题", "caption:figure": "图题", "caption:table": "表题",
+};
+const RULE_PROPERTY_LABELS: Record<string, [string, string]> = {
+  font_name: ["字体", ""], font_size: ["字号", ""], bold: ["加粗", ""], alignment: ["对齐", ""], line_spacing: ["行距", " 倍"],
+  space_before_pt: ["段前", " 磅"], space_after_pt: ["段后", " 磅"], first_line_indent_chars: ["首行缩进", " 字符"],
+  margin_top_cm: ["上边距", " 厘米"], margin_bottom_cm: ["下边距", " 厘米"], margin_left_cm: ["左边距", " 厘米"], margin_right_cm: ["右边距", " 厘米"],
+};
+
+function requirementRuleLabel(rule: { target: string; property: string; value: unknown }) {
+  const [name, unit] = RULE_PROPERTY_LABELS[rule.property] || [rule.property, ""];
+  const value = String(rule.value);
+  return `${RULE_TARGET_LABELS[rule.target] || rule.target}${name}：${value}${unit && !value.endsWith(unit.trim()) ? unit : ""}`;
+}
+
 const TERMINAL_STATUSES = ["completed", "failed", "cancelled", "interrupted"];
 const TIMELINE = [
   { key: "pending", label: "等待处理", description: "任务已创建" },
@@ -436,9 +451,9 @@ export default function TaskDetailPage() {
             </div>
             <span className={styles.stageSummary}>已采用 {reportSummary.requirements.accepted.length} 条</span>
           </div>
-          <ul>
+          <ul className={styles.requirementList}>
             {reportSummary.requirements.accepted.map((rule) => (
-              <li key={`${rule.target}-${rule.property}`}>{rule.value}（原文：{rule.quote}）</li>
+              <li key={`${rule.target}-${rule.property}`}>{requirementRuleLabel(rule)}<small>原文：{rule.quote}</small></li>
             ))}
           </ul>
           {reportSummary.manual_review_items?.length ? (

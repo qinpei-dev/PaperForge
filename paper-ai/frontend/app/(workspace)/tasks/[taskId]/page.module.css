@@ -53,6 +53,8 @@
 .timelineDot { position: relative; z-index: 1; display: grid; width: 30px; height: 30px; place-items: center; border: 2px solid var(--pf-color-border); border-radius: 50%; background: #fff; color: #fff; font-size: 14px; font-weight: 900; }
 .timeline li strong { color: var(--pf-color-muted); font-size: 13px; }
 .timeline li small { color: var(--pf-color-muted); font-size: 11px; }
+.timeline li strong, .timeline li small { display: block; }
+.timeline li small { margin-top: 3px; }
 .timelineComplete .timelineDot { border-color: #10b981; background: #10b981; }
 .timelineComplete::after { background: #6ee7b7 !important; }
 .timelineCurrent .timelineDot { border-color: var(--pf-color-primary); background: var(--pf-color-primary); box-shadow: 0 0 0 5px #dbeafe; }
@@ -136,3 +138,8 @@
   .headerActions, .headerActions button, .artifactActions, .artifactActions button, .previewActions button { width: 100%; }
   .headerActions button, .artifactActions button, .previewActions button { justify-content: center; }
 }
+
+.requirementList { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 18px 0 0; padding: 0; list-style: none; }
+.requirementList li { padding: 10px 12px; border: 1px solid var(--pf-color-border); border-radius: var(--pf-radius-sm); background: var(--pf-color-surface-subtle); color: var(--pf-color-text); font-size: 14px; font-weight: 600; }
+.requirementList li small { display: block; margin-top: 4px; color: var(--pf-color-muted); font-size: 12px; font-weight: 400; }
+.requirementList + strong { display: block; margin-top: 20px; }
