@@ -1301,6 +1301,8 @@ def execute_persisted_task(
     result_trace = result.get("agent_trace")
     if not isinstance(result_trace, list):
         result_trace = []
+    # The pipeline already records its own resolve_template step; keep only the authoritative one.
+    result_trace = [item for item in result_trace if not (isinstance(item, dict) and item.get("step") == "resolve_template")]
     task.agent_trace = [template_trace_item(selected_template), *result_trace]
     task.before_score = result.get("before_score") if isinstance(result.get("before_score"), (int, float)) else None
     task.score = result.get("after_score") if isinstance(result.get("after_score"), (int, float)) else None
