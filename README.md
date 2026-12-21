@@ -19,6 +19,7 @@ PaperForge turns academic DOCX processing into an inspectable workflow: **unders
 
 - **Verified Agent Loop / 可验证 Agent 闭环** — Document Model → Rules → Planner → Executor → Verifier → Governance；输出 DOCX 会被重新读取，而不是只相信执行过程。
 - **Deterministic execution / 确定性执行** — 支持的低风险格式修改由目标感知规则执行；冲突、不支持或高风险操作进入复查边界。
+- **Requirements to rules / 文字要求转规则** — ai 模式下可粘贴学校的文字版格式要求；LLM 只负责提取，每条规则必须引用原文且通过取值校验后才执行，并在输出文件中逐项重读验证。
 - **LLM-optional workflow / LLM 可选** — local 模式不调用 LLM；ai 模式支持 DeepSeek 或 OpenAI 兼容接口，并在调用失败时回退，不中断主流程。
 - **Evidence-first results / 证据优先结果** — 结果可包含 Agent Trace、计划步骤、前后值、验证摘要、修改报告和人工复查项。
 - **Multi-tenant SaaS boundary / 多租户 SaaS 边界** — JWT、Workspace membership、固定 RBAC、tenant-scoped task/template/artifact 查询和额度控制由后端统一执行。

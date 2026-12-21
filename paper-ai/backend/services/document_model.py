@@ -97,6 +97,9 @@ def build_document_model(
         image_count=count_inline_images(document),
         section_count=len(document.sections),
     )
+    # Styled headings and captions have their own rules; formatting them as body
+    # text too would make the two rules overwrite each other.
+    claimed = {node.paragraph_index for node in [*headings, *captions] if node.confidence >= 0.9}
     document_type = str((classification or {}).get("document_type") or "unknown")
     return DocumentModel(
         document_id=file_identifier(path),
@@ -116,7 +119,7 @@ def build_document_model(
             "paragraph_style_counts": style_counts,
             "normal_style": read_normal_style(document),
         },
-        body_paragraph_indices=get_body_paragraph_indices(document),
+        body_paragraph_indices=[index for index in get_body_paragraph_indices(document) if index not in claimed],
         warnings=list(dict.fromkeys(warnings)),
     )
 

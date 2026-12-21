@@ -121,6 +121,10 @@
 .modeIcon { display: grid; width: 36px; height: 36px; place-items: center; border-radius: var(--pf-radius-sm); background: var(--pf-color-surface); box-shadow: var(--pf-shadow-sm); color: var(--pf-color-primary); font-size: 14px; font-weight: 700; }
 .modeOptionSelected .modeIcon { background: var(--pf-color-primary); color: #fff; }
 
+.requirements { display: grid; gap: 6px; margin-top: var(--pf-space-4); }
+.requirements span { color: var(--pf-color-muted); font-size: 13px; line-height: 1.5; }
+.requirements textarea { width: 100%; padding: var(--pf-space-3); border: 1px solid var(--pf-color-border); border-radius: var(--pf-radius-sm); background: var(--pf-color-surface); color: var(--pf-color-text); font: inherit; font-size: 14px; line-height: 1.6; resize: vertical; }
+
 .fallbackNote { grid-template-columns: auto 1fr; align-items: baseline; border: 1px solid #bfdbfe; background: var(--pf-color-primary-light); color: var(--pf-color-primary-hover); margin-top: var(--pf-space-4); }
 .fallbackNote span { color: var(--pf-color-text); line-height: 1.5; }
 

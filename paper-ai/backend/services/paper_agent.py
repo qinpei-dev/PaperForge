@@ -18,6 +18,7 @@ from .content_review import apply_content_review, review_content
 from .language_reviewer import apply_language_suggestions, review_language_with_status
 from .planner import build_execution_plan
 from .plagiarism_checker import check_repeat_risk
+from .requirement_rules import extract_requirement_rules, merge_requirement_rules, review_items
 from .rule_engine import normalize_rules
 from .template_extractor import extract_template_profile
 from .template_intelligence import analyze_template
@@ -88,6 +89,7 @@ def run_paper_agent(
     template_display_name: str | None = None,
     template_identity: dict[str, Any] | None = None,
     progress_callback: Callable[[str], None] | None = None,
+    requirements: str | None = None,
 ) -> dict[str, Any]:
     def notify(stage: str) -> None:
         if progress_callback is None:
@@ -122,6 +124,7 @@ def run_paper_agent(
     execution_plan: dict[str, Any] | None = None
     runtime_result: dict[str, Any] | None = None
     content_result: dict[str, Any] | None = None
+    requirement_result: dict[str, Any] | None = None
 
     try:
         notify("analyzing")
@@ -197,6 +200,15 @@ def run_paper_agent(
         trace.mark_task("document_intelligence", "done", f"章节 {len(intelligence.sections)}，元素 {len(intelligence.elements)}")
         trace.record_tool("document_intelligence.analyze_document", summary=f"章节 {len(intelligence.sections)}，元素 {len(intelligence.elements)}")
         normalized_rule_objects = normalize_rules(template_profile, template_uploaded=template_path is not None)
+        if requirements:
+            state.start("提取格式要求", "正在把文字版格式要求转换为可执行规则。")
+            started_at = perf_counter()
+            requirement_result = extract_requirement_rules(requirements)
+            normalized_rule_objects = merge_requirement_rules(normalized_rule_objects, requirement_result["accepted"])
+            requirement_message = f"采用 {len(requirement_result['accepted'])} 条要求，{len(review_items(requirement_result))} 项需人工处理。"
+            requirement_failed = requirement_result["status"] != "ok"
+            requirement_trace = {"step": "requirement_rules:extract", "status": "WARNING" if requirement_failed else "PASS", "duration_ms": round((perf_counter() - started_at) * 1000), "fallback_used": requirement_failed, "message": requirement_message}
+            state.finish(requirement_message, fallback_used=requirement_failed)
         document_model = model.to_dict()
         normalized_rules = [rule.to_dict() for rule in normalized_rule_objects]
         detected_issues = _detected_format_issues(before_analysis)
@@ -216,6 +228,8 @@ def run_paper_agent(
             plan=plan,
             before_analysis=before_analysis,
         )
+        if requirement_result:
+            runtime_result["runtime_trace"].insert(0, requirement_trace)
         quality_report = analyze_paper_quality(document_analysis, reasoning_results, runtime_result.get("verification"))
         formatted_path = Path(runtime_result["formatted_path"])
         format_log = runtime_result["execution"]["format_log"]
@@ -299,6 +313,11 @@ def run_paper_agent(
             content_score=content_score,
         )
         modification_report["template"] = template_identity
+        if requirement_result:
+            modification_report["requirements"] = requirement_result
+            modification_report["manual_review_items"] = [*review_items(requirement_result), *modification_report["manual_review_items"]]
+            modification_report["needs_manual_review_count"] = len(modification_report["manual_review_items"])
+            modification_report["format_diff_summary"]["needs_manual_review_count"] = len(modification_report["manual_review_items"])
         trace.mark_task("generate_report", "done", f"人工复查项 {len(modification_report.get('manual_review_items') or [])} 项")
         trace.record_tool("report_generator/build_modification_report", summary=f"人工复查项 {len(modification_report.get('manual_review_items') or [])} 项")
         state.finish(f"报告已生成，最终文件：{final_path.name}")

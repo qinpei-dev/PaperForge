@@ -8,9 +8,10 @@ from docx import Document
 
 from .document_model import DocumentModel, build_document_model
 from .docx_analyzer import analyze_docx
+from .docx_formatter import describe_low_risk_page_rule, describe_low_risk_paragraph_property
 from .governance import compare_structure
-from .planner import ExecutionPlan
-from .rule_engine import Rule
+from .planner import ExecutionPlan, has_reference_risk
+from .rule_engine import Rule, RuleSource
 
 
 @dataclass
@@ -43,8 +44,21 @@ def verify_output(before_model: DocumentModel, before_analysis: dict[str, Any], 
     after_score = int(after_analysis["report"]["score"])
     breakdown = {item["key"]: item for item in after_analysis["report"].get("breakdown", [])}
     verified, failed = [], []
+    output_document = Document(output)
+    user_targets = {target_group(rule.target) for rule in rules if rule.source is RuleSource.USER_GUIDELINE}
     for rule in rules:
-        key = "heading_format" if rule.target.startswith("heading:") else {"page": "page_margin", "body": "body_font", "references": "references"}.get(rule.target)
+        if target_group(rule.target) in user_targets:
+            # Generic scores assume common thesis defaults, so a custom
+            # requirement is judged only by the values re-read from the output.
+            rule_changes = [change for change in changes or [] if change.get("rule_id") == rule.id and change.get("status") == "executed"]
+            if rule_changes:
+                (verified if all(change_matches_output(output_document, change) for change in rule_changes) else failed).append(rule.id)
+            continue
+        if rule.target == "references":
+            # The references score is capped below 90, so judge actual risks.
+            (failed if has_reference_risk(after_analysis) else verified).append(rule.id)
+            continue
+        key = "heading_format" if rule.target.startswith("heading:") else {"page": "page_margin", "body": "body_font"}.get(rule.target)
         if key and key in breakdown:
             (verified if int(breakdown[key].get("score", 0)) >= 90 else failed).append(rule.id)
     integrity = compare_structure(before_model.to_dict(), after_model.to_dict())
@@ -53,7 +67,6 @@ def verify_output(before_model: DocumentModel, before_analysis: dict[str, Any], 
     passed = not failed and integrity["status"] != "UNSAFE" and not unsupported_step_ids
     risk = "high_risk" if integrity["status"] == "UNSAFE" or unsupported_step_ids else ("medium" if failed or risks else "low")
     provenance_changes = []
-    output_document = Document(output)
     for change in changes or []:
         entry = dict(change)
         if entry.get("verification_scope") == "document":
@@ -71,7 +84,6 @@ def verify_output(before_model: DocumentModel, before_analysis: dict[str, Any], 
                 entry["verification_status"] = "failed"
                 entry["verification_evidence"] = {"reason": "target paragraph index is unavailable after re-reading output"}
             else:
-                from .docx_formatter import describe_low_risk_paragraph_property
                 actual = describe_low_risk_paragraph_property(output_document.paragraphs[target_index], property_name)
                 expected = entry.get("expected", entry.get("after"))
                 target_verified = values_match(actual, expected, property_name)
@@ -101,6 +113,19 @@ def verify_output(before_model: DocumentModel, before_analysis: dict[str, Any], 
     if summary["failed"]:
         passed = False
     return VerificationResult(passed, before_score, after_score, verified, failed, integrity, risks, failed, risk, "通过" if passed else "需要决策引擎处理未满足规则或风险。", fixable, unsupported_step_ids, after_model.to_dict(), after_analysis, provenance_changes, summary)
+
+
+def target_group(target: str) -> str:
+    return target.split(":", 1)[0]
+
+
+def change_matches_output(document: Any, change: dict[str, Any]) -> bool:
+    target, property_name = change["target"], change["rule_type"]
+    if "section_index" in target:
+        actual = describe_low_risk_page_rule(document.sections[target["section_index"]], property_name)
+    else:
+        actual = describe_low_risk_paragraph_property(document.paragraphs[target["paragraph_index"]], property_name)
+    return values_match(actual, change["expected"], property_name)
 
 
 def values_match(actual: Any, expected: Any, property_name: str) -> bool:

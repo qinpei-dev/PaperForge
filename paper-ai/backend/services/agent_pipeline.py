@@ -32,6 +32,7 @@ def run_agent_pipeline(
     progress_callback: Callable[[str], None] | None = None,
     tenant_id: str | None = None,
     user_id: str | None = None,
+    requirements: str | None = None,
 ) -> dict[str, Any]:
     selected_template = resolved_template or resolve_template_request(
         template_path=template_path,
@@ -65,6 +66,7 @@ def run_agent_pipeline(
             template_display_name=template_display_name or selected_template.definition.name,
             template_identity=template_provenance,
             progress_callback=progress_callback,
+            requirements=requirements,
         )
     except Exception as exc:
         if progress_callback is not None:
